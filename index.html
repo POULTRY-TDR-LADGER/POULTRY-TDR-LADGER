@@ -50,4 +50,184 @@ function renderEntryLists(){
  $('paymentEntryList').innerHTML=table(['Date','Receipt Number','TDR Name','Amount','Remark'],b.map(x=>[x.date,x.rec,name(x.tid),money(x.amount),x.remark||'']),b.map(x=>`<button class="btn alt" onclick="editPay('${x.id}')">Edit</button><button class="btn red" onclick="delPay('${x.id}')">Delete</button>`));
 }
 
-function refresh(){partyList();renderEntryLists();$('cnt').textContent=db.tdrs.length;$('sumSale').textContent=money(db.sales.reduce((a,x)=>a+x.total,0));$('sumPay').textContent=money(db.payments.reduce((a,x)=>a+x.amount,0));let bal=db.tdrs.reduce((a,p)=>a+(p.otype==='Dr'?p.opening:-p.opening),0)+db.sales.reduce((a
+function refresh(){partyList();renderEntryLists();$('cnt').textContent=db.tdrs.length;$('sumSale').textContent=money(db.sales.reduce((a,x)=>a+x.total,0));$('sumPay').textContent=money(db.payments.reduce((a,x)=>a+x.amount,0));let bal=db.tdrs.reduce((a,p)=>a+(p.otype==='Dr'?p.opening:-p.opening),0)+db.sales.reduce((a,x)=>a+x.total,0)-db.payments.reduce((a,x)=>a+x.amount,0);$('due').textContent=money(Math.abs(bal))+(bal>=0?' Dr':' Cr');$('sfilter').innerHTML='<option value="">All TDR</option>'+db.tdrs.map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('');$('recent').innerHTML=table(['Date','Reference','TDR','Type','Amount'],[...db.sales.map(x=>[x.date,x.dc,name(x.tid),'Sale',money(x.total)]),...db.payments.map(x=>[x.date,x.rec,name(x.tid),'Payment',money(x.amount)])].sort((a,b)=>b[0].localeCompare(a[0])).slice(0,8))}
+$('sdate').value=today;$('pdate').value=today;refresh();
+</script>
+<script type="module">
+/*
+  FIREBASE SETUP REQUIRED:
+  1) Firebase Console: https://console.firebase.google.com/
+  2) Create a project, add a Web App, copy its firebaseConfig below.
+  3) Authentication > Sign-in method > enable Google.
+  4) Firestore Database > Create database.
+  5) Firestore Rules: allow each signed-in user to access only their own document.
+     rules_version = '2';
+     service cloud.firestore {
+       match /databases/{database}/documents {
+         match /users/{userId}/poultryTdr/{docId} {
+           allow read, write: if request.auth != null && request.auth.uid == userId;
+         }
+       }
+     }
+  6) Host this HTML on an HTTPS website (or localhost for testing).
+     Google sign-in generally will not work reliably from a file:// URL.
+*/
+const firebaseConfig = {
+  apiKey: "PASTE_YOUR_API_KEY",
+  authDomain: "PASTE_YOUR_PROJECT_ID.firebaseapp.com",
+  projectId: "PASTE_YOUR_PROJECT_ID",
+  storageBucket: "PASTE_YOUR_PROJECT_ID.firebasestorage.app",
+  messagingSenderId: "PASTE_YOUR_MESSAGING_SENDER_ID",
+  appId: "PASTE_YOUR_APP_ID"
+};
+
+const statusEl = document.getElementById('cloudStatus');
+const userEl = document.getElementById('cloudUser');
+const loginBtn = document.getElementById('googleLogin');
+const logoutBtn = document.getElementById('googleLogout');
+const setupNotice = document.getElementById('setupNotice');
+let cloudUser = null;
+let cloudReady = false;
+let remoteListener = null;
+let saveTimer = null;
+let applyingRemote = false;
+let cloudApi = null;
+
+function cloudStatus(text, color) {
+  statusEl.textContent = text;
+  statusEl.style.color = color || '#214638';
+}
+function configIsReady() {
+  return firebaseConfig.apiKey !== "PASTE_YOUR_API_KEY" &&
+         firebaseConfig.projectId !== "PASTE_YOUR_PROJECT_ID";
+}
+function queueCloudSave() {
+  if (applyingRemote || !cloudUser || !cloudReady || !cloudApi) return;
+  cloudStatus('बदलाव सेव हो रहे हैं…');
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(async () => {
+    try {
+      const ref = cloudApi.doc(cloudApi.db, 'users', cloudUser.uid, 'poultryTdr', 'main');
+      await cloudApi.setDoc(ref, { data: JSON.stringify(db), updatedAt: cloudApi.serverTimestamp() });
+      cloudStatus('☁ Cloud में सेव हो गया', '#176b4c');
+    } catch (e) {
+      cloudStatus('Sync रुका है · डेटा इस डिवाइस में सुरक्षित है', '#a33');
+      console.error(e);
+    }
+  }, 700);
+}
+function applyCloudData(data) {
+  try {
+    const parsed = JSON.parse(data);
+    if (!parsed || !Array.isArray(parsed.tdrs) || !Array.isArray(parsed.sales) || !Array.isArray(parsed.payments)) return false;
+    applyingRemote = true;
+    db = parsed;
+    localStorage.setItem(K, JSON.stringify(db));
+    refresh();
+    applyingRemote = false;
+    return true;
+  } catch (e) {
+    applyingRemote = false;
+    console.error(e);
+    return false;
+  }
+}
+function showSignedIn(user) {
+  userEl.textContent = user ? 'लॉगिन: ' + (user.email || '') : '';
+  loginBtn.style.display = user ? 'none' : 'inline-block';
+  logoutBtn.style.display = user ? 'inline-block' : 'none';
+}
+async function startCloud(user) {
+  cloudUser = user;
+  showSignedIn(user);
+  cloudReady = false;
+  cloudStatus('Cloud data लोड हो रहा है…');
+  const ref = cloudApi.doc(cloudApi.db, 'users', user.uid, 'poultryTdr', 'main');
+  try {
+    const snap = await cloudApi.getDoc(ref);
+    if (snap.exists()) {
+      const remote = snap.data();
+      if (remote && remote.data) applyCloudData(remote.data);
+      cloudStatus('☁ Cloud data लोड हो गया', '#176b4c');
+    } else {
+      // First login: upload the records already present on this device.
+      await cloudApi.setDoc(ref, { data: JSON.stringify(db), updatedAt: cloudApi.serverTimestamp() });
+      cloudStatus('☁ इस डिवाइस का पुराना डेटा Cloud में सेव हो गया', '#176b4c');
+    }
+    cloudReady = true;
+    if (remoteListener) remoteListener();
+    remoteListener = cloudApi.onSnapshot(ref, snapNow => {
+      if (!snapNow.exists() || !cloudReady) return;
+      const remote = snapNow.data();
+      if (!remote || !remote.data) return;
+      const localText = JSON.stringify(db);
+      if (remote.data !== localText) {
+        applyCloudData(remote.data);
+        cloudStatus('☁ दूसरे डिवाइस का नया डेटा Sync हुआ', '#176b4c');
+      }
+    }, err => {
+      cloudStatus('Cloud connection error · Offline डेटा सुरक्षित', '#a33');
+      console.error(err);
+    });
+  } catch (e) {
+    cloudReady = false;
+    cloudStatus('Cloud नहीं जुड़ा · Offline डेटा सुरक्षित', '#a33');
+    alert('Cloud Sync शुरू नहीं हो पाया। Firebase config, इंटरनेट और Firestore Rules जाँचें।');
+    console.error(e);
+  }
+}
+async function initFirebase() {
+  if (!configIsReady()) {
+    cloudStatus('Offline mode · Firebase config बाकी है');
+    setupNotice.style.display = 'block';
+    return;
+  }
+  try {
+    const [appMod, authMod, fsMod] = await Promise.all([
+      import('https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js'),
+      import('https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js'),
+      import('https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js')
+    ]);
+    const app = appMod.initializeApp(firebaseConfig);
+    const auth = authMod.getAuth(app);
+    const firestore = fsMod.initializeFirestore(app, {
+      localCache: fsMod.persistentLocalCache({ tabManager: fsMod.persistentMultipleTabManager() })
+    });
+    cloudApi = { auth, db: firestore, doc: fsMod.doc, getDoc: fsMod.getDoc,
+      setDoc: fsMod.setDoc, onSnapshot: fsMod.onSnapshot,
+      serverTimestamp: fsMod.serverTimestamp,
+      GoogleAuthProvider: authMod.GoogleAuthProvider,
+      signInWithPopup: authMod.signInWithPopup,
+      signOut: authMod.signOut, onAuthStateChanged: authMod.onAuthStateChanged };
+    setupNotice.style.display = 'none';
+    loginBtn.onclick = async () => {
+      try { await cloudApi.signInWithPopup(auth, new cloudApi.GoogleAuthProvider()); }
+      catch (e) { alert('Google Login नहीं हुआ: ' + e.message); }
+    };
+    logoutBtn.onclick = async () => {
+      if (remoteListener) remoteListener();
+      remoteListener = null;
+      cloudReady = false;
+      cloudUser = null;
+      showSignedIn(null);
+      await cloudApi.signOut(auth);
+      cloudStatus('Offline mode · इस डिवाइस में सेव');
+    };
+    cloudApi.onAuthStateChanged(auth, user => {
+      if (user) startCloud(user);
+      else {
+        cloudUser = null;
+        cloudReady = false;
+        showSignedIn(null);
+        cloudStatus('Offline mode · इस डिवाइस में सेव');
+      }
+    });
+  } catch (e) {
+    cloudStatus('Firebase load नहीं हुआ · Offline डेटा सुरक्षित', '#a33');
+    console.error(e);
+  }
+}
+initFirebase();
+</script>
+
+</body></html>
