@@ -1,0 +1,233 @@
+<!doctype html><html lang="hi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>POULTRY FARMING TDR</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f2f5f3;color:#20352b;font:14px Arial}header{background:#173d32;color:white;padding:18px;font-size:20px;font-weight:bold}.app{display:flex;min-height:calc(100vh - 55px)}aside{width:205px;background:#214638;padding:12px}aside button{display:block;width:100%;text-align:left;background:transparent;color:white;border:0;padding:13px;border-radius:7px;margin:3px 0;font-weight:bold}aside button.active,aside button:hover{background:#376b51}main{padding:16px;flex:1;max-width:1250px}.page{display:none}.page.active{display:block}.card{background:white;padding:16px;border-radius:11px;margin-bottom:14px;box-shadow:0 2px 8px #0001}h2{color:#173d32;margin:0 0 15px;font-size:20px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:11px}.field label{display:block;color:#5b6d62;font-size:12px;margin-bottom:5px}.field input,.field select{width:100%;padding:10px;border:1px solid #cbd8cf;border-radius:7px;font-size:14px}.btn{background:#176b4c;color:white;border:0;border-radius:7px;padding:10px 14px;font-weight:bold;margin:10px 5px 0 0}.btn.alt{background:#e7f0e9;color:#214638}.btn.red{background:#a33;color:white}.tablewrap{overflow:auto}table{border-collapse:collapse;width:100%;min-width:680px}th,td{padding:9px;border-bottom:1px solid #e3ebe5;text-align:left;font-size:12px;white-space:nowrap}th{background:#edf3ef}.num{text-align:right}.suggest{position:relative}.opts{display:none;position:absolute;z-index:5;background:white;border:1px solid #ccd8d0;left:0;right:0;max-height:170px;overflow:auto}.opts div{padding:9px;cursor:pointer}.opts div:hover{background:#eaf3ed}.total{background:#edf4ef;padding:13px;margin-top:12px;border-radius:8px;display:flex;justify-content:space-between}.total b{font-size:21px;color:#176b4c}.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px}.stat{background:#eaf2ed;padding:14px;border-radius:9px}.stat b{display:block;font-size:20px;margin-top:6px}.muted{font-size:12px;color:#728078}.actions{display:flex;flex-wrap:wrap;gap:6px}@media(max-width:650px){.app{display:block}aside{width:100%;display:flex;overflow:auto}aside button{white-space:nowrap;width:auto;font-size:12px;padding:10px}main{padding:9px}}@media print{header,aside,.no-print{display:none!important}body,.app,main{display:block;background:white;padding:0}.page{display:none!important}#printArea{display:block!important}}
+</style></head><body><header>POULTRY FARMING <small style="font-size:12px;font-weight:normal"> | TDR ACCOUNTING MANAGEMENT</small></header>
+<div id="cloudBar" style="background:#e7f0e9;padding:9px 14px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px">
+  <b id="cloudStatus">Offline mode · इस डिवाइस में सेव</b>
+  <span id="cloudUser" style="color:#52665a"></span>
+  <span style="flex:1"></span>
+  <button class="btn" id="googleLogin" style="margin:0">Google Login / Sync चालू करें</button>
+  <button class="btn alt" id="googleLogout" style="margin:0;display:none">Logout</button>
+</div>
+<div id="setupNotice" style="background:#fff7df;color:#684b00;padding:10px 14px;font-size:12px">
+  Cloud Sync चालू करने से पहले नीचे दिए गए निर्देशों के अनुसार अपनी Firebase config जोड़ें। तब तक डेटा इस डिवाइस में Offline सेव होता रहेगा।
+</div>
+<div class="app"><aside><button class="active" data-p="dash">▦ Dashboard</button><button data-p="tdr">＋ TDR Creation</button><button data-p="sale">▣ Sale</button><button data-p="pay">₹ Payment</button><button data-p="sr">▤ Sale Report</button><button data-p="ledger">▥ TDR Ledger</button></aside><main>
+<section id="dash" class="page active"><h2>Dashboard</h2><div class="stats"><div class="stat">Total TDR<b id="cnt">0</b></div><div class="stat">Total Sale<b id="sumSale">₹0</b></div><div class="stat">Total Payment<b id="sumPay">₹0</b></div><div class="stat">Net Balance<b id="due">₹0</b></div></div><div class="card" style="margin-top:14px"><h3>Recent Entries</h3><div id="recent" class="tablewrap"></div></div><button class="btn alt no-print" onclick="backup()">Download Full Backup</button></section>
+<section id="tdr" class="page"><h2>TDR Creation</h2><div class="card"><input type="hidden" id="pid"><div class="grid"><div class="field"><label>TDR Name *</label><input id="pname" placeholder="TDR Name"></div><div class="field"><label>Address</label><input id="addr" placeholder="Address"></div><div class="field"><label>Mobile Number</label><input id="mobile" placeholder="Mobile Number"></div><div class="field"><label>Opening Balance (₹)</label><input id="opening" type="number" min="0" value="0"></div><div class="field"><label>Opening Type</label><select id="otype"><option>Dr</option><option>Cr</option></select></div></div><button class="btn" onclick="saveTdr()">Save TDR</button><button class="btn alt" onclick="clearTdr()">Clear</button></div><div class="card"><h3>TDR List</h3><input id="pq" placeholder="Search TDR..." oninput="partyList()"><div id="plist" class="tablewrap"></div></div></section>
+<section id="sale" class="page"><h2>Sale Entry <small class="muted">One DC Number = One Sale</small></h2><div class="card"><input id="sid" type="hidden"><div class="grid"><div class="field"><label>Date *</label><input id="sdate" type="date"></div><div class="field"><label>DC Number *</label><input id="dc" placeholder="DC Number"></div><div class="field suggest"><label>TDR Name *</label><input id="stxt" placeholder="Sha लिखें..." autocomplete="off"><div id="sopts" class="opts"></div><input id="stid" type="hidden"></div><div class="field"><label>Farmer *</label><input id="farmer" placeholder="Farmer Name"></div><div class="field"><label>Birds *</label><input id="birds" type="number" min="1" oninput="calc()"></div><div class="field"><label>Weight (KG) *</label><input id="weight" type="number" min="0" step=".001" oninput="calc()"></div><div class="field"><label>Average Weight (KG)</label><input id="avg" readonly></div><div class="field"><label>Rate (₹ / KG) *</label><input id="rate" type="number" min="0" step=".01" oninput="calc()"></div><div class="field"><label>Remark</label><input id="sremark" placeholder="Sale remark (optional)"></div></div><div class="total">Total Amount <b id="total">₹0.00</b></div><p class="muted">Average = Weight ÷ Birds | Total Amount = Weight × Rate</p><button class="btn" onclick="saveSale()">Save Sale</button><button class="btn alt" onclick="clearSale()">Clear</button></div><div class="card"><h3>Sale Entries · Edit / Delete</h3><div id="saleEntryList" class="tablewrap"></div></div></section>
+<section id="pay" class="page"><h2>Payment Entry</h2><div class="card"><input id="payid" type="hidden"><div class="grid"><div class="field"><label>Date *</label><input id="pdate" type="date"></div><div class="field"><label>Receipt Number *</label><input id="receipt" placeholder="Receipt Number"></div><div class="field suggest"><label>TDR Name *</label><input id="ptxt" placeholder="Sha लिखें..." autocomplete="off"><div id="popts" class="opts"></div><input id="ptid" type="hidden"></div><div class="field"><label>Amount *</label><input id="amount" type="number" min="0" step=".01"></div><div class="field"><label>Remark</label><input id="premark" placeholder="Payment remark (optional)"></div></div><button class="btn" onclick="savePay()">Save Payment</button><button class="btn alt" onclick="clearPay()">Clear</button></div><div class="card"><h3>Payment Entries · Edit / Delete</h3><div id="paymentEntryList" class="tablewrap"></div></div></section>
+<section id="sr" class="page"><h2>Sale Report</h2><div class="card"><div class="grid"><div class="field"><label>From Date</label><input id="sf" type="date" onchange="saleReport()"></div><div class="field"><label>To Date</label><input id="st" type="date" onchange="saleReport()"></div><div class="field"><label>TDR</label><select id="sfilter" onchange="saleReport()"></select></div></div><div class="actions no-print"><button class="btn" onclick="excel('sale')">Download Excel</button><button class="btn alt" onclick="pdf('sale')">Download PDF / Print</button></div><div id="sreport" class="tablewrap"></div></div></section>
+<section id="ledger" class="page"><h2>TDR Ledger</h2><div class="card"><div class="grid"><div class="field"><label>From Date</label><input id="lf" type="date"></div><div class="field"><label>To Date</label><input id="lt" type="date"></div><div class="field suggest"><label>TDR Name *</label><input id="ltxt" placeholder="Sha लिखें..." autocomplete="off"><div id="lopts" class="opts"></div><input id="ltid" type="hidden"></div></div><button class="btn" onclick="ledger()">Search Ledger</button><button class="btn alt" onclick="clearLedger()">Clear</button><div class="actions no-print"><button class="btn" onclick="excel('ledger')">Download Excel</button><button class="btn alt" onclick="pdf('ledger')">Download PDF / Print</button></div><div id="lreport" class="tablewrap"></div></div></section>
+<section id="printArea" class="page"><h2 id="ptitle"></h2><div id="pcontent"></div></section>
+</main></div>
+<script>
+const K='poultry_tdr_final_v1';let db=JSON.parse(localStorage.getItem(K)||'{"tdrs":[],"sales":[],"payments":[]}'),lastRows=[],lastHeaders=[],lastTitle='';const $=x=>document.getElementById(x),today=new Date().toISOString().slice(0,10);
+function save(){localStorage.setItem(K,JSON.stringify(db));refresh();queueCloudSave()}function money(n){return '₹'+Number(n||0).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2})}function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}function tdr(id){return db.tdrs.find(x=>x.id===id)}function name(id){return tdr(id)?.name||'Unknown'}
+document.querySelectorAll('aside button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.page').forEach(x=>x.classList.remove('active'));$(b.dataset.p).classList.add('active');document.querySelectorAll('aside button').forEach(x=>x.classList.toggle('active',x===b));if(b.dataset.p==='sr')saleReport()});
+function saveTdr(){let id=$('pid').value,n=$('pname').value.trim();if(!n)return alert('TDR Name लिखें');if(db.tdrs.some(x=>x.name.toLowerCase()===n.toLowerCase()&&x.id!==id))return alert('यह TDR पहले से है');let x={id:id||crypto.randomUUID(),name:n,address:$('addr').value,mobile:$('mobile').value,opening:+$('opening').value||0,otype:$('otype').value};if(id)db.tdrs[db.tdrs.findIndex(y=>y.id===id)]=x;else db.tdrs.push(x);clearTdr();save();alert('TDR Saved')}function clearTdr(){['pid','pname','addr','mobile'].forEach(x=>$(x).value='');$('opening').value=0;$('otype').value='Dr'}function editTdr(id){let x=tdr(id);$('pid').value=id;$('pname').value=x.name;$('addr').value=x.address;$('mobile').value=x.mobile;$('opening').value=x.opening;$('otype').value=x.otype;go('tdr')}function delTdr(id){if(db.sales.some(x=>x.tid===id)||db.payments.some(x=>x.tid===id))return alert('पहले संबंधित transactions हटाएँ');if(confirm('TDR delete करें?')){db.tdrs=db.tdrs.filter(x=>x.id!==id);save()}}
+function partyList(){let q=$('pq').value.toLowerCase();let a=db.tdrs.filter(x=>x.name.toLowerCase().includes(q));$('plist').innerHTML=a.length?`<table><tr><th>TDR Name</th><th>Address</th><th>Mobile</th><th>Opening</th><th>Action</th></tr>${a.map(x=>`<tr><td>${esc(x.name)}</td><td>${esc(x.address)}</td><td>${esc(x.mobile)}</td><td>${money(x.opening)} ${x.otype}</td><td><button class="btn alt" onclick="editTdr('${x.id}')">Edit</button><button class="btn red" onclick="delTdr('${x.id}')">Delete</button></td></tr>`).join('')}</table>`:'<p>No TDR found</p>'}
+function suggest(txt,box,hid){$(txt).oninput=()=>{let q=$(txt).value.toLowerCase().trim();$(hid).value='';let a=db.tdrs.filter(x=>x.name.toLowerCase().includes(q));$(box).innerHTML=q?a.map(x=>`<div data-id="${x.id}">${esc(x.name)} · ${esc(x.address)}</div>`).join(''):' ';$(box).style.display=q?'block':'none';$(box).querySelectorAll('[data-id]').forEach(el=>el.onclick=()=>{$(txt).value=tdr(el.dataset.id).name;$(hid).value=el.dataset.id;$(box).style.display='none'})}}suggest('stxt','sopts','stid');suggest('ptxt','popts','ptid');suggest('ltxt','lopts','ltid');
+function calc(){let b=+$('birds').value||0,w=+$('weight').value||0,r=+$('rate').value||0;$('avg').value=b?(w/b).toFixed(3):'';$('total').textContent=money(w*r)}function clearSale(){['sid','dc','stxt','stid','farmer','birds','weight','avg','rate','sremark'].forEach(x=>$(x).value='');$('sdate').value=today;$('total').textContent=money(0)}
+function saveSale(){let id=$('sid').value,dc=$('dc').value.trim(),tid=$('stid').value,b=+$('birds').value,w=+$('weight').value,r=+$('rate').value;if(!$('sdate').value||!dc||!tid||!$('farmer').value.trim()||b<=0||w<=0||r<=0)return alert('सभी जरूरी Sale fields भरें');let x={id:id||crypto.randomUUID(),date:$('sdate').value,dc,tid,farmer:$('farmer').value.trim(),birds:b,weight:w,avg:w/b,rate:r,total:w*r,remark:$('sremark').value.trim()};if(id)db.sales[db.sales.findIndex(y=>y.id===id)]=x;else db.sales.push(x);clearSale();save();alert('Sale saved')}function editSale(id){let x=db.sales.find(y=>y.id===id);go('sale');$('sid').value=id;$('sdate').value=x.date;$('dc').value=x.dc;$('stid').value=x.tid;$('stxt').value=name(x.tid);$('farmer').value=x.farmer;$('birds').value=x.birds;$('weight').value=x.weight;$('rate').value=x.rate;$('sremark').value=x.remark||'';calc()}function delSale(id){if(confirm('Sale entry delete करें?')){db.sales=db.sales.filter(x=>x.id!==id);save()}}
+function clearPay(){['payid','receipt','ptxt','ptid','amount','premark'].forEach(x=>$(x).value='');$('pdate').value=today}function savePay(){let id=$('payid').value,rec=$('receipt').value.trim(),tid=$('ptid').value,a=+$('amount').value;if(!$('pdate').value||!rec||!tid||a<=0)return alert('सभी Payment fields भरें');if(db.payments.some(x=>x.rec.toLowerCase()===rec.toLowerCase()&&x.id!==id))return alert('Receipt Number duplicate है');let x={id:id||crypto.randomUUID(),date:$('pdate').value,rec,tid,amount:a,remark:$('premark').value.trim()};if(id)db.payments[db.payments.findIndex(y=>y.id===id)]=x;else db.payments.push(x);clearPay();save();alert('Payment saved')}function editPay(id){let x=db.payments.find(y=>y.id===id);go('pay');$('payid').value=id;$('pdate').value=x.date;$('receipt').value=x.rec;$('ptid').value=x.tid;$('ptxt').value=name(x.tid);$('amount').value=x.amount;$('premark').value=x.remark||''}function delPay(id){if(confirm('Payment delete करें?')){db.payments=db.payments.filter(x=>x.id!==id);save()}}
+function inDate(d,f,t){return(!f||d>=f)&&(!t||d<=t)}function saleRows(){return db.sales.filter(x=>inDate(x.date,$('sf').value,$('st').value)&&(!$('sfilter').value||x.tid===$('sfilter').value)).sort((a,b)=>a.date.localeCompare(b.date))}
+function saleReport(){let a=saleRows();let h=['Date','DC Number','TDR Name','Farmer','Birds','Weight KG','Average KG','Rate','Total Amount','Remark'];lastRows=a.map(x=>[x.date,x.dc,name(x.tid),x.farmer,x.birds,x.weight,x.avg,x.rate,x.total,x.remark||'']);lastHeaders=h;lastTitle='SALE REPORT';$('sreport').innerHTML=table(h,lastRows)}
+function table(h,rows,actions=[]){if(!rows.length)return '<p>No records found.</p>';return `<table><tr>${h.map(x=>`<th>${x}</th>`).join('')}${actions.length?'<th>Action</th>':''}</tr>${rows.map((r,i)=>`<tr>${r.map(x=>`<td>${esc(x)}</td>`).join('')}${actions.length?`<td>${actions[i]}</td>`:''}</tr>`).join('')}</table>`}
+function ledgerRows(){let tid=$('ltid').value;if(!tid)return null;let p=tdr(tid),f=$('lf').value,t=$('lt').value;let items=[...db.sales.filter(x=>x.tid===tid&&inDate(x.date,f,t)).map(x=>({date:x.date,ref:x.dc,kind:'Sale',farmer:x.farmer,birds:x.birds,weight:x.weight,avg:x.avg,rate:x.rate,remark:x.remark||'',dr:x.total,cr:0,id:x.id})),...db.payments.filter(x=>x.tid===tid&&inDate(x.date,f,t)).map(x=>({date:x.date,ref:x.rec,kind:'Payment',farmer:'',birds:'',weight:'',avg:'',rate:'',remark:x.remark||'',dr:0,cr:x.amount,id:x.id}))].sort((a,b)=>a.date.localeCompare(b.date));return {p,items,f,t}}
+function ledger(){let d=ledgerRows();if(!d){$('lreport').innerHTML='<p>TDR चुनें और Search दबाएँ</p>';return}let {p,items,f}=d,bal=(p.otype==='Dr'?1:-1)*p.opening;if(f){db.sales.filter(x=>x.tid===p.id&&x.date<f).forEach(x=>bal+=x.total);db.payments.filter(x=>x.tid===p.id&&x.date<f).forEach(x=>bal-=x.amount)}let opening=bal,dr=0,cr=0,rows=[[ '','', 'Opening Balance','','','','','',opening>0?opening:'',opening<0?-opening:'',Math.abs(bal)+' '+(bal>=0?'Dr':'Cr') ]];items.forEach(x=>{bal+=x.dr-x.cr;dr+=x.dr;cr+=x.cr;rows.push([x.date,x.ref,x.kind,x.farmer,x.birds,x.weight,x.avg,x.rate,x.dr||'',x.cr||'',x.remark||'',Math.abs(bal)+' '+(bal>=0?'Dr':'Cr')])});lastHeaders=['Date','DC / Receipt Number','TDR Name','Farmer','Birds','Weight','Average','Rate','DR Amount','CR Amount','Remark','Total Balance'];lastRows=rows.map(r=>[r[0],r[1],p.name,...r.slice(3,10)]);lastTitle='TDR LEDGER - '+p.name;$('lreport').innerHTML=table(lastHeaders,rows.map(r=>[r[0],r[1],p.name,...r.slice(3)]),items.map(x=>x.kind==='Sale'?`<button class="btn alt" onclick="editSale('${x.id}')">Edit</button><button class="btn red" onclick="delSale('${x.id}')">Delete</button>`:`<button class="btn alt" onclick="editPay('${x.id}')">Edit</button><button class="btn red" onclick="delPay('${x.id}')">Delete</button>`).concat([]));}
+function clearLedger(){$('lf').value='';$('lt').value='';$('ltxt').value='';$('ltid').value='';$('lreport').innerHTML=''}
+function excel(k){if(k==='sale')saleReport();else ledger();if(k==='ledger'&&!$('ltid').value)return alert('पहले TDR चुनें');let csv='\ufeff'+[lastHeaders,...lastRows].map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\r\n');download(new Blob([csv],{type:'text/csv;charset=utf-8'}),k==='sale'?'Sale_Report.csv':'TDR_Ledger.csv')}
+function download(blob,n){let a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=n;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
+function pdf(k){if(k==='sale')saleReport();else ledger();if(k==='ledger'&&!$('ltid').value)return alert('पहले TDR चुनें');$('ptitle').textContent=lastTitle;$('pcontent').innerHTML=table(lastHeaders,lastRows);document.querySelectorAll('.page').forEach(x=>x.classList.remove('active'));$('printArea').classList.add('active');window.print();$('printArea').classList.remove('active');$(k==='sale'?'sr':'ledger').classList.add('active')}
+function backup(){download(new Blob([JSON.stringify(db,null,2)],{type:'application/json'}),'POULTRY_TDR_BACKUP.json')}
+function go(id){document.querySelectorAll('.page').forEach(x=>x.classList.remove('active'));$(id).classList.add('active');document.querySelectorAll('aside button').forEach(x=>x.classList.toggle('active',x.dataset.p===id))}
+
+function renderEntryLists(){
+ let a=[...db.sales].sort((x,y)=>y.date.localeCompare(x.date));
+ $('saleEntryList').innerHTML=table(['Date','DC Number','TDR Name','Farmer','Birds','Weight','Average','Rate','Total','Remark'],a.map(x=>[x.date,x.dc,name(x.tid),x.farmer,x.birds,x.weight,x.avg,x.rate,money(x.total),x.remark||'']),a.map(x=>`<button class="btn alt" onclick="editSale('${x.id}')">Edit</button><button class="btn red" onclick="delSale('${x.id}')">Delete</button>`));
+ let b=[...db.payments].sort((x,y)=>y.date.localeCompare(x.date));
+ $('paymentEntryList').innerHTML=table(['Date','Receipt Number','TDR Name','Amount','Remark'],b.map(x=>[x.date,x.rec,name(x.tid),money(x.amount),x.remark||'']),b.map(x=>`<button class="btn alt" onclick="editPay('${x.id}')">Edit</button><button class="btn red" onclick="delPay('${x.id}')">Delete</button>`));
+}
+
+function refresh(){partyList();renderEntryLists();$('cnt').textContent=db.tdrs.length;$('sumSale').textContent=money(db.sales.reduce((a,x)=>a+x.total,0));$('sumPay').textContent=money(db.payments.reduce((a,x)=>a+x.amount,0));let bal=db.tdrs.reduce((a,p)=>a+(p.otype==='Dr'?p.opening:-p.opening),0)+db.sales.reduce((a,x)=>a+x.total,0)-db.payments.reduce((a,x)=>a+x.amount,0);$('due').textContent=money(Math.abs(bal))+(bal>=0?' Dr':' Cr');$('sfilter').innerHTML='<option value="">All TDR</option>'+db.tdrs.map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('');$('recent').innerHTML=table(['Date','Reference','TDR','Type','Amount'],[...db.sales.map(x=>[x.date,x.dc,name(x.tid),'Sale',money(x.total)]),...db.payments.map(x=>[x.date,x.rec,name(x.tid),'Payment',money(x.amount)])].sort((a,b)=>b[0].localeCompare(a[0])).slice(0,8))}
+$('sdate').value=today;$('pdate').value=today;refresh();
+</script>
+<script type="module">
+/*
+  FIREBASE SETUP REQUIRED:
+  1) Firebase Console: https://console.firebase.google.com/
+  2) Create a project, add a Web App, copy its firebaseConfig below.
+  3) Authentication > Sign-in method > enable Google.
+  4) Firestore Database > Create database.
+  5) Firestore Rules: allow each signed-in user to access only their own document.
+     rules_version = '2';
+     service cloud.firestore {
+       match /databases/{database}/documents {
+         match /users/{userId}/poultryTdr/{docId} {
+           allow read, write: if request.auth != null && request.auth.uid == userId;
+         }
+       }
+     }
+  6) Host this HTML on an HTTPS website (or localhost for testing).
+     Google sign-in generally will not work reliably from a file:// URL.
+*/
+const firebaseConfig = {
+  apiKey: "PASTE_YOUR_API_KEY",
+  authDomain: "PASTE_YOUR_PROJECT_ID.firebaseapp.com",
+  projectId: "PASTE_YOUR_PROJECT_ID",
+  storageBucket: "PASTE_YOUR_PROJECT_ID.firebasestorage.app",
+  messagingSenderId: "PASTE_YOUR_MESSAGING_SENDER_ID",
+  appId: "PASTE_YOUR_APP_ID"
+};
+
+const statusEl = document.getElementById('cloudStatus');
+const userEl = document.getElementById('cloudUser');
+const loginBtn = document.getElementById('googleLogin');
+const logoutBtn = document.getElementById('googleLogout');
+const setupNotice = document.getElementById('setupNotice');
+let cloudUser = null;
+let cloudReady = false;
+let remoteListener = null;
+let saveTimer = null;
+let applyingRemote = false;
+let cloudApi = null;
+
+function cloudStatus(text, color) {
+  statusEl.textContent = text;
+  statusEl.style.color = color || '#214638';
+}
+function configIsReady() {
+  return firebaseConfig.apiKey !== "PASTE_YOUR_API_KEY" &&
+         firebaseConfig.projectId !== "PASTE_YOUR_PROJECT_ID";
+}
+function queueCloudSave() {
+  if (applyingRemote || !cloudUser || !cloudReady || !cloudApi) return;
+  cloudStatus('बदलाव सेव हो रहे हैं…');
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(async () => {
+    try {
+      const ref = cloudApi.doc(cloudApi.db, 'users', cloudUser.uid, 'poultryTdr', 'main');
+      await cloudApi.setDoc(ref, { data: JSON.stringify(db), updatedAt: cloudApi.serverTimestamp() });
+      cloudStatus('☁ Cloud में सेव हो गया', '#176b4c');
+    } catch (e) {
+      cloudStatus('Sync रुका है · डेटा इस डिवाइस में सुरक्षित है', '#a33');
+      console.error(e);
+    }
+  }, 700);
+}
+function applyCloudData(data) {
+  try {
+    const parsed = JSON.parse(data);
+    if (!parsed || !Array.isArray(parsed.tdrs) || !Array.isArray(parsed.sales) || !Array.isArray(parsed.payments)) return false;
+    applyingRemote = true;
+    db = parsed;
+    localStorage.setItem(K, JSON.stringify(db));
+    refresh();
+    applyingRemote = false;
+    return true;
+  } catch (e) {
+    applyingRemote = false;
+    console.error(e);
+    return false;
+  }
+}
+function showSignedIn(user) {
+  userEl.textContent = user ? 'लॉगिन: ' + (user.email || '') : '';
+  loginBtn.style.display = user ? 'none' : 'inline-block';
+  logoutBtn.style.display = user ? 'inline-block' : 'none';
+}
+async function startCloud(user) {
+  cloudUser = user;
+  showSignedIn(user);
+  cloudReady = false;
+  cloudStatus('Cloud data लोड हो रहा है…');
+  const ref = cloudApi.doc(cloudApi.db, 'users', user.uid, 'poultryTdr', 'main');
+  try {
+    const snap = await cloudApi.getDoc(ref);
+    if (snap.exists()) {
+      const remote = snap.data();
+      if (remote && remote.data) applyCloudData(remote.data);
+      cloudStatus('☁ Cloud data लोड हो गया', '#176b4c');
+    } else {
+      // First login: upload the records already present on this device.
+      await cloudApi.setDoc(ref, { data: JSON.stringify(db), updatedAt: cloudApi.serverTimestamp() });
+      cloudStatus('☁ इस डिवाइस का पुराना डेटा Cloud में सेव हो गया', '#176b4c');
+    }
+    cloudReady = true;
+    if (remoteListener) remoteListener();
+    remoteListener = cloudApi.onSnapshot(ref, snapNow => {
+      if (!snapNow.exists() || !cloudReady) return;
+      const remote = snapNow.data();
+      if (!remote || !remote.data) return;
+      const localText = JSON.stringify(db);
+      if (remote.data !== localText) {
+        applyCloudData(remote.data);
+        cloudStatus('☁ दूसरे डिवाइस का नया डेटा Sync हुआ', '#176b4c');
+      }
+    }, err => {
+      cloudStatus('Cloud connection error · Offline डेटा सुरक्षित', '#a33');
+      console.error(err);
+    });
+  } catch (e) {
+    cloudReady = false;
+    cloudStatus('Cloud नहीं जुड़ा · Offline डेटा सुरक्षित', '#a33');
+    alert('Cloud Sync शुरू नहीं हो पाया। Firebase config, इंटरनेट और Firestore Rules जाँचें।');
+    console.error(e);
+  }
+}
+async function initFirebase() {
+  if (!configIsReady()) {
+    cloudStatus('Offline mode · Firebase config बाकी है');
+    setupNotice.style.display = 'block';
+    return;
+  }
+  try {
+    const [appMod, authMod, fsMod] = await Promise.all([
+      import('https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js'),
+      import('https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js'),
+      import('https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js')
+    ]);
+    const app = appMod.initializeApp(firebaseConfig);
+    const auth = authMod.getAuth(app);
+    const firestore = fsMod.initializeFirestore(app, {
+      localCache: fsMod.persistentLocalCache({ tabManager: fsMod.persistentMultipleTabManager() })
+    });
+    cloudApi = { auth, db: firestore, doc: fsMod.doc, getDoc: fsMod.getDoc,
+      setDoc: fsMod.setDoc, onSnapshot: fsMod.onSnapshot,
+      serverTimestamp: fsMod.serverTimestamp,
+      GoogleAuthProvider: authMod.GoogleAuthProvider,
+      signInWithPopup: authMod.signInWithPopup,
+      signOut: authMod.signOut, onAuthStateChanged: authMod.onAuthStateChanged };
+    setupNotice.style.display = 'none';
+    loginBtn.onclick = async () => {
+      try { await cloudApi.signInWithPopup(auth, new cloudApi.GoogleAuthProvider()); }
+      catch (e) { alert('Google Login नहीं हुआ: ' + e.message); }
+    };
+    logoutBtn.onclick = async () => {
+      if (remoteListener) remoteListener();
+      remoteListener = null;
+      cloudReady = false;
+      cloudUser = null;
+      showSignedIn(null);
+      await cloudApi.signOut(auth);
+      cloudStatus('Offline mode · इस डिवाइस में सेव');
+    };
+    cloudApi.onAuthStateChanged(auth, user => {
+      if (user) startCloud(user);
+      else {
+        cloudUser = null;
+        cloudReady = false;
+        showSignedIn(null);
+        cloudStatus('Offline mode · इस डिवाइस में सेव');
+      }
+    });
+  } catch (e) {
+    cloudStatus('Firebase load नहीं हुआ · Offline डेटा सुरक्षित', '#a33');
+    console.error(e);
+  }
+}
+initFirebase();
+</script>
+
+</body></html>
